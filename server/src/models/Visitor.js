@@ -22,7 +22,11 @@ const visitorSchema = new mongoose.Schema(
       trim: true,
       lowercase: true,
     },
-    idProofType: { type: String, enum: ["AADHAAR", "PASSPORT", "DRIVING_LICENCE", "VOTER_ID", "OTHER", ""], default: "" },
+    idProofType: {
+      type: String,
+      enum: ["AADHAAR", "PASSPORT", "DRIVING_LICENCE", "VOTER_ID", "OTHER", ""],
+      default: "",
+    },
     country: { type: String, trim: true, uppercase: true, default: "INDIA" },
     state: { type: String, trim: true, uppercase: true, default: "" },
     pinCode: { type: String, trim: true, default: "" },
@@ -45,10 +49,22 @@ const visitorSchema = new mongoose.Schema(
       trim: true,
     },
     visitingPurpose: {
-      type: String,
-      required: true,
-      enum: ["Audit", "Relative", "Suppliers", "Others"],
-    },
+        type: String,
+        required: true,
+        enum: [
+          "Buyer",
+          "Contractor",
+          "Government Official",
+          "Group Employee",
+          "Interview",
+          "Non-Government Official",
+          "Supplier",
+          "Suppliers",
+          "Audit",
+          "Relative",
+          "Others",
+        ],
+      },
     remarks: {
       type: String,
       trim: true,
@@ -65,7 +81,7 @@ const visitorSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["PENDING", "APPROVED", "REJECTED", "CHECKED_IN", "CHECKED_OUT"],
+      
       default: "PENDING",
       required: true,
     },
@@ -95,13 +111,13 @@ const visitorSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
-    
-rejectionReason: {
-  type: String,
-  trim: true,
-  maxlength: 500,
-  default: null,
-},
+
+    rejectionReason: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: null,
+    },
 
     visitCount: {
       type: Number,
@@ -114,10 +130,10 @@ rejectionReason: {
       select: false,
     },
     qrTokenEncrypted: {
-  type: String,
-  default: null,
-  select: false,
-},
+      type: String,
+      default: null,
+      select: false,
+    },
     passIssuedAt: {
       type: Date,
       default: null,
@@ -126,26 +142,30 @@ rejectionReason: {
       type: Date,
       default: null,
     },
-    
-timeCorrections: {
-  type: [
-    {
-      previousInTime: { type: Date, default: null },
-      previousOutTime: { type: Date, default: null },
-      newInTime: { type: Date, default: null },
-      newOutTime: { type: Date, default: null },
-      reason: { type: String, required: true, maxlength: 500 },
-      correctedBy: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
-        required: true,
-      },
-      correctedAt: { type: Date, default: Date.now },
+    approvalReason: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: "",
     },
-  ],
-  default: [],
-},
-
+    timeCorrections: {
+      type: [
+        {
+          previousInTime: { type: Date, default: null },
+          previousOutTime: { type: Date, default: null },
+          newInTime: { type: Date, default: null },
+          newOutTime: { type: Date, default: null },
+          reason: { type: String, required: true, maxlength: 500 },
+          correctedBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            required: true,
+          },
+          correctedAt: { type: Date, default: Date.now },
+        },
+      ],
+      default: [],
+    },
   },
   {
     timestamps: true,

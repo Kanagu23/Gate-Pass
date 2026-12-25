@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useAuth } from "../../context/AuthContext";
 import { Check, ClipboardCheck, RefreshCw, X } from "lucide-react";
 
 import {
@@ -33,6 +34,8 @@ const VisitorApprovalPage = () => {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [rejectionReason, setRejectionReason] = useState("");
+  const { user } = useAuth();
+const isGateEmployee = user?.role === "GATE_EMPLOYEE";
 
   const loadVisitors = useCallback(async () => {
     try {
@@ -77,9 +80,12 @@ const confirmDecision = async () => {
     setError("");
     setMessage("");
 
-    const response = isApprove
-      ? await approveVisitor(visitor._id)
-      : await rejectVisitor(visitor._id, reason);
+   const response = isApprove
+  ? await approveVisitor(
+      visitor._id,
+      isGateEmployee ? rejectionReason.trim() : ""
+    )
+  : await rejectVisitor(visitor._id, rejectionReason.trim());
 
     setMessage(
       response.message ||
@@ -245,7 +251,7 @@ const closeDecision = () => {
      
 {/* Approval confirmation */}
 <ConfirmDialog
-  open={Boolean(pending) && isApprove}
+ open={Boolean(pending) && isApprove && !isGateEmployee}
   title="Approve visitor?"
   message={
     pending
@@ -260,12 +266,12 @@ const closeDecision = () => {
 />
 
 {/* Rejection modal */}
-<Modal
-  open={Boolean(pending) && !isApprove}
-  title="Reject visitor?"
-  description={
+  <Modal
+  open={Boolean(pending) && (!isApprove || isGateEmployee)}
+  title={isApprove ? "Approve visitor?" : "Reject visitor?"}
+ description={
     pending
-      ? `${pending.visitor.name} (${pending.visitor.visitorId}) will be rejected.`
+      ? `${pending.visitor.name} (${pending.visitor.visitorId}) will be ${isApprove ? "approved?" : "rejected"}.`
       : ""
   }
   size="sm"
@@ -276,12 +282,12 @@ const closeDecision = () => {
     <div>
       <Textarea
         id="rejectionReason"
-        label="Rejection reason *"
+        label={`${isApprove ? "Approval" : "Rejection"} reason *`}
         value={rejectionReason}
         onChange={(event) =>
           setRejectionReason(event.target.value)
         }
-        placeholder="Enter the reason for rejecting this visitor..."
+        placeholder={`Enter the reason for ${isApprove ? "approval" : "rejection"} this visitor...`}
         rows={4}
         maxLength={500}
         required
@@ -302,16 +308,15 @@ const closeDecision = () => {
       >
         Cancel
       </Button>
-
-      <Button
-        size="sm"
-        variant="danger"
-        loading={Boolean(processingId)}
-        disabled={!rejectionReason.trim()}
-        onClick={confirmDecision}
-      >
-        Reject visitor
-      </Button>
+<Button
+  size="sm"
+  variant={isApprove ? "success" : "danger"}
+  loading={Boolean(processingId)}
+  disabled={!rejectionReason.trim() || Boolean(processingId)}
+  onClick={confirmDecision}
+>
+  {isApprove ? "Approve visitor" : "Reject visitor"}
+</Button>
     </div>
   </div>
 </Modal>

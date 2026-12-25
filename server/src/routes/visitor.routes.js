@@ -44,21 +44,21 @@ router.post(
 router.get(
   "/pending",
   authenticate,
-  allowRoles("EMPLOYEE", "DIRECTOR"),
+ allowRoles("EMPLOYEE", "DIRECTOR", "GATE_EMPLOYEE"),
   getPendingVisitors
 );
 
 router.patch(
   "/:id/approve",
   authenticate,
-  allowRoles("EMPLOYEE", "DIRECTOR"),
+  allowRoles("EMPLOYEE", "DIRECTOR", "GATE_EMPLOYEE"),
   approveVisitor
 );
 
 router.patch(
   "/:id/reject",
   authenticate,
-  allowRoles("EMPLOYEE", "DIRECTOR"),
+  allowRoles("EMPLOYEE", "DIRECTOR", "GATE_EMPLOYEE"),
   rejectVisitor
 );
 

@@ -8,14 +8,17 @@ export const getPendingVisitors = async () => {
 };
 
 // Approve a visitor and automatically check them in.
-export const approveVisitor = async (visitorId) => {
+export const approveVisitor = async (
+  visitorId,
+  approvalReason = ""
+) => {
   const response = await api.patch(
-    `/visitors/${visitorId}/approve`
+    `/visitors/${visitorId}/approve`,
+    { approvalReason }
   );
 
   return response.data;
 };
-
 // Reject a pending visitor.
 
 export const rejectVisitor = async (

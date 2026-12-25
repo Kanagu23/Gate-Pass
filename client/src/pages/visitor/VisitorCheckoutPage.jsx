@@ -12,8 +12,8 @@ import Spinner from "../../components/common/Spinner";
 
 const Row = ({ label, children }) => (
   <div className="flex items-center justify-between gap-4 py-1.5 text-[13px]">
-    <dt className="text-emerald-800/70">{label}</dt>
-    <dd className="text-right font-medium text-emerald-950">{children}</dd>
+    <dt className="text-slate-600">{label}</dt>
+    <dd className="text-right font-medium text-ink">{children}</dd>
   </div>
 );
 

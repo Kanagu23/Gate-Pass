@@ -279,6 +279,17 @@
   [data-theme="dark"] .text-brand {
     color: #a4b9ff;
   }
+  [data-theme="dark"] .text-red-600 {
+  color: #fca5a5;
+}
+
+[data-theme="dark"] .border-red-200 {
+  border-color: #b45360;
+}
+
+[data-theme="dark"] .hover\:bg-red-50:hover {
+  background-color: #48242c;
+}
 }
 
 

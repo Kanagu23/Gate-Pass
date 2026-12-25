@@ -16,8 +16,19 @@ const {
 const { isDivision } = require("../config/divisions");
 const validPhoto = (photo) => !photo || (typeof photo === "string" && /^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(photo) && photo.length <= 350000);
 const cap = (value) => typeof value === "string" ? value.trim().toUpperCase() : "";
-const validPurposes = ["Audit", "Relative", "Suppliers", "Others"];
-
+const validPurposes = [
+  "Buyer",
+  "Contractor",
+  "Government Official",
+  "Group Employee",
+  "Interview",
+  "Non-Government Official",
+  "Supplier",
+  "Suppliers", // Existing records
+  "Audit",
+  "Relative",
+  "Others",
+];
 const registerVisitor = async (req, res) => {
   try {
     const {
@@ -192,14 +203,38 @@ if (!canRegister) {
   }
 };
 
+
 const getPendingVisitors = async (req, res) => {
   try {
-    const visitors = await Visitor.find({
-      visitingEmployee: req.user._id,
-      status: "PENDING",
-    })
-      .select("-__v")
+    const isGate = req.user.role === "GATE_EMPLOYEE";
+
+    if (isGate && !req.user.division) {
+      return res.status(403).json({
+        success: false,
+        message: "Gate Employee has no assigned division.",
+      });
+    }
+
+    const filter = isGate
+      ? {
+          visitingDivision: req.user.division,
+          status: "PENDING",
+        }
+      : {
+          visitingEmployee: req.user._id,
+          status: "PENDING",
+        };
+
+    const visitors = await Visitor.find(filter)
+      .select(
+        "visitorId name mobile email organization visitingPurpose " +
+        "visitingDivision visitingEmployee createdBy status createdAt"
+      )
       .populate("createdBy", "name employeeId department role")
+      .populate(
+        "visitingEmployee",
+        "name employeeId department division"
+      )
       .sort({ createdAt: -1 })
       .lean();
 
@@ -209,89 +244,140 @@ const getPendingVisitors = async (req, res) => {
       visitors,
     });
   } catch (error) {
-    throw error;
+    console.error("Get pending visitors error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to retrieve pending visitors.",
+    });
   }
 };
 
+
+
 const approveVisitor = async (req, res) => {
-  const { id } = req.params;
+  try {
+    const { id } = req.params;
+    const isGate = req.user.role === "GATE_EMPLOYEE";
 
-  if (!mongoose.isValidObjectId(id)) {
-    return res.status(400).json({
-      success: false,
-      message: "Invalid visitor ID",
-    });
-  }
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid visitor ID",
+      });
+    }
 
-  const { token, tokenHash } = generatePassToken();
-  const encryptedToken = encryptPassToken(token);
-  const approvedAt = new Date();
+    if (isGate && !req.user.division) {
+      return res.status(403).json({
+        success: false,
+        message: "Gate Employee has no assigned division.",
+      });
+    }
 
-  // Only approve a pending visitor assigned to this employee.
-  const visitor = await Visitor.findOneAndUpdate(
-    {
+    const approvalReason =
+  typeof req.body?.approvalReason === "string"
+    ? req.body.approvalReason.trim()
+    : "";
+
+    if (
+      isGate &&
+      (typeof req.body?.approvalReason !== "string" ||
+        !approvalReason ||
+        approvalReason.length > 500)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Approval reason is required (maximum 500 characters).",
+      });
+    }
+
+    const filter = {
       _id: id,
-      visitingEmployee: req.user._id,
       status: "PENDING",
-    },
-    [
-      {
-        $set: {
-          // Approval and automatic check-in
-          status: "CHECKED_IN",
-          approvedBy: req.user._id,
-          approvedAt,
-          inTime: approvedAt,
+      ...(isGate
+        ? { visitingDivision: req.user.division }
+        : { visitingEmployee: req.user._id }),
+    };
 
-          // Secure QR pass
-          qrTokenHash: tokenHash,
-          qrTokenEncrypted: encryptedToken,
-          passIssuedAt: approvedAt,
-          passExpiresAt: {
-            $dateAdd: {
-              startDate: approvedAt,
-              unit: "hour",
-              amount: "$validationHours",
-            },
+    const { token, tokenHash } = generatePassToken();
+    const encryptedToken = encryptPassToken(token);
+    const approvedAt = new Date();
+
+   
+const visitor = await Visitor.findOneAndUpdate(
+  filter,
+  [
+    {
+      $set: {
+        status: "CHECKED_IN",
+        approvedBy: req.user._id,
+        approvedAt,
+        approvalReason: isGate ? approvalReason : "",
+
+        inTime: approvedAt,
+
+        qrTokenHash: tokenHash,
+        qrTokenEncrypted: encryptedToken,
+        passIssuedAt: approvedAt,
+
+        passExpiresAt: {
+          $dateAdd: {
+            startDate: approvedAt,
+            unit: "hour",
+            amount: "$validationHours",
           },
         },
       },
-    ],
-    {
-      new: true,
-      updatePipeline: true,
     },
-  );
+  ],
+  {
+    new: true,
+    updatePipeline: true,
+  }
+);
 
-  if (!visitor) {
-    return res.status(409).json({
+    if (!visitor) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "Pending visitor not found, access denied, or already processed.",
+      });
+    }
+
+    const qrCode = await QRCode.toDataURL(token, {
+      errorCorrectionLevel: "M",
+      margin: 2,
+      width: 300,
+    });
+
+    res.set("Cache-Control", "no-store");
+
+    return res.status(200).json({
+      success: true,
+      message: "Visitor approved and checked in successfully.",
+      visitor: {
+        id: visitor._id,
+        visitorId: visitor.visitorId,
+        name: visitor.name,
+        status: visitor.status,
+        approvedBy: visitor.approvedBy,
+        approvedAt: visitor.approvedAt,
+        approvalReason: visitor.approvalReason,
+        inTime: visitor.inTime,
+        passExpiresAt: visitor.passExpiresAt,
+        qrCode,
+      },
+    });
+  } catch (error) {
+    console.error("Approve visitor error:", error);
+
+    return res.status(500).json({
       success: false,
-      message: "Visitor not found, not assigned to you, or already processed",
+      message: "Unable to approve visitor.",
     });
   }
-
-  // QR contains the random token, not personal information.
-  const qrCode = await QRCode.toDataURL(token, {
-    errorCorrectionLevel: "M",
-    margin: 2,
-    width: 300,
-  });
-
-  return res.status(200).json({
-    success: true,
-    message: "Visitor approved and checked in successfully",
-    visitor: {
-      id: visitor._id,
-      visitorId: visitor.visitorId,
-      name: visitor.name,
-      status: visitor.status,
-      approvedAt: visitor.approvedAt,
-      inTime: visitor.inTime,
-      passExpiresAt: visitor.passExpiresAt,
-      qrCode,
-    },
-  });
 };
+
 
 const rejectVisitor = async (req, res) => {
   const { id } = req.params;
@@ -325,15 +411,25 @@ const rejectVisitor = async (req, res) => {
       message: "Rejection reason cannot exceed 500 characters",
     });
   }
-
+if (
+  req.user.role === "GATE_EMPLOYEE" &&
+  !req.user.division
+) {
+  return res.status(403).json({
+    success: false,
+    message: "Gate Employee has no assigned division.",
+  });
+}
   // Only the assigned Employee or Director can reject
   // a visitor whose request is still pending.
   const visitor = await Visitor.findOneAndUpdate(
-    {
-      _id: id,
-      visitingEmployee: req.user._id,
-      status: "PENDING",
-    },
+   {
+  _id: id,
+  status: "PENDING",
+  ...(req.user.role === "GATE_EMPLOYEE"
+    ? { visitingDivision: req.user.division }
+    : { visitingEmployee: req.user._id }),
+},
     {
       $set: {
         status: "REJECTED",

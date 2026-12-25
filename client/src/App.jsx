@@ -186,6 +186,10 @@ const AppRoutes = () => {
             path="/gate/visitors/:id/pass"
             element={<VisitorPassPage />}
           />
+          <Route
+  path="/gate/approvals"
+  element={<VisitorApprovalPage />}
+/>
         </Route>
       </Route>
 

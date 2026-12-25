@@ -56,7 +56,7 @@ const [selectedDepartment, setSelectedDepartment] = useState("");
 const [loadingDepartments, setLoadingDepartments] = useState(true);
 const [departmentError, setDepartmentError] = useState("");
   const { user } = useAuth();
-
+  const assignedDivision = user?.division ||  form.visitingDivision;
   const dashboardPath = ["ADMIN", "SYSTEM_ADMIN", "DIVISION_HR"].includes(user?.role) ? "/admin" : ["EMPLOYEE", "DIRECTOR"].includes(user?.role) ? `/${user.role.toLowerCase()}` : "/gate";
 
   const updateField = (event) => {
@@ -69,7 +69,7 @@ const [departmentError, setDepartmentError] = useState("");
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    if (!form.visitingDivision) { setFormError("Please select a visiting division."); return; }
+    if (!assignedDivision) { setFormError("Please select a visiting division."); return; }
     if (!form.idProofType) { setFormError("Please select an ID proof type."); return; }
     if (!employee) {
       setFormError("Please search and select a visiting employee.");
@@ -83,6 +83,7 @@ const [departmentError, setDepartmentError] = useState("");
 
     const response = await registerVisitor({
   ...form,
+    visitingDivision: assignedDivision,
   name: form.name.trim().toUpperCase(),
   mobile: form.mobile.trim(),
   visitingEmployee: employee.id,
@@ -184,20 +185,30 @@ useEffect(() => {
             <Input id="state" name="state" label="State" value={form.state} onChange={updateField} required />
             <Input id="pinCode" name="pinCode" label="PIN / Postal code" value={form.pinCode} onChange={updateField} required />
 
-            <Select
-              id="visitingPurpose"
-              name="visitingPurpose"
-              label="Visiting purpose"
-              value={form.visitingPurpose}
-              onChange={updateField}
-              required
-            >
-              <option value="">Select purpose</option>
-              <option value="Audit">Audit</option>
-              <option value="Relative">Relative</option>
-              <option value="Suppliers">Suppliers</option>
-              <option value="Others">Others</option>
-            </Select>
+            
+<Select
+  id="visitingPurpose"
+  name="visitingPurpose"
+  label="Purpose of visiting"
+  value={form.visitingPurpose}
+  onChange={updateField}
+  required
+>
+  <option value="">Select visiting purpose</option>
+  <option value="Buyer">Buyer</option>
+  <option value="Contractor">Contractor</option>
+  <option value="Government Official">Government Official</option>
+  <option value="Group Employee">Group Employee</option>
+  <option value="Interview">Interview</option>
+  <option value="Non-Government Official">
+    Non-Government Official
+  </option>
+  <option value="Supplier">Supplier</option>
+  <option value="Audit">Audit</option>
+  <option value="Relative">Relative</option>
+  <option value="Others">Others</option>
+</Select>
+
 
             <Input
               id="validationHours"
@@ -233,16 +244,42 @@ useEffect(() => {
   style={{ "--i": 2 }}
 >
   <div className="space-y-4">
-    <Select
-      id="visitingDivision"
-      label="Visiting division (cross-division visits allowed)"
-      value={form.visitingDivision}
-      onChange={(event) => { setForm((old) => ({ ...old, visitingDivision: event.target.value })); setEmployee(null); setSelectedDepartment(""); }}
-      required
-    >
-      <option value="">Select division</option>
-      {DIVISIONS.map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}
-    </Select>
+   
+{user?.division ? (
+  <Input
+    id="visitingDivision"
+    label="Visiting division"
+    value={
+      DIVISIONS.find(
+        (division) => division.code === assignedDivision
+      )?.name || assignedDivision
+    }
+    readOnly
+  />
+) : (
+  <Select
+    id="visitingDivision"
+    label="Visiting division"
+    value={form.visitingDivision}
+    onChange={(event) => {
+      setForm((previous) => ({
+        ...previous,
+        visitingDivision: event.target.value,
+      }));
+      setEmployee(null);
+      setSelectedDepartment("");
+    }}
+    required
+  >
+    <option value="">Select division</option>
+    {DIVISIONS.map((division) => (
+      <option key={division.code} value={division.code}>
+        {division.name}
+      </option>
+    ))}
+  </Select>
+)}
+
     <Select
       id="visitingDepartment"
       label="Department"
@@ -252,7 +289,7 @@ useEffect(() => {
         setEmployee(null);
         setFormError("");
       }}
-      disabled={loadingDepartments || !form.visitingDivision}
+      disabled={loadingDepartments || !assignedDivision}
       required
     >
       <option value="">
@@ -261,7 +298,9 @@ useEffect(() => {
           : "Select department"}
       </option>
 
-      {departments.filter((d) => d.division === form.visitingDivision).map((department) => (
+      {departments.filter(
+  (department) => department.division === assignedDivision
+).map((department) => (
         <option
           key={department._id}
           value={department.code}

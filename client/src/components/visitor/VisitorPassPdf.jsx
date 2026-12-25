@@ -8,6 +8,7 @@ import {
 } from "@react-pdf/renderer";
 import { divisionName } from "../../config/divisions";
 import { DEFAULT_LAYOUT, getLayout } from "./passLayouts";
+import { getCompanyDetails } from "../../config/company";
 
 /* ------------------------------------------------------------------
    Pass configuration - edit the heading or typography here.
@@ -18,12 +19,18 @@ const COMPANY = {
 };
 
 const PASS_TITLES = {
+  Buyer: "BUYER PASS",
+  Contractor: "CONTRACTOR PASS",
+  "Government Official": "GOVERNMENT OFFICIAL PASS",
+  "Group Employee": "GROUP EMPLOYEE PASS",
+  Interview: "INTERVIEW PASS",
+  "Non-Government Official": "VISITOR PASS",
+  Supplier: "SUPPLIER PASS",
   Suppliers: "SUPPLIER PASS",
   Audit: "AUDIT PASS",
   Relative: "RELATIVE PASS",
   Others: "VISITOR PASS",
 };
-
 const NOTICE =
   "Company will not be responsible for any injury / accident / loss of personal belongings, if any, during the visitor's stay inside the factory premises.";
 
@@ -122,7 +129,9 @@ const buildPassData = (visitor = {}) => {
     status,
     passTitle:
       PASS_TITLES[visitor.visitingPurpose] || PASS_TITLES.Others,
-    party: visitor.visitingPurpose === "Suppliers" ? "Supplier" : "Visitor",
+    party: ["Supplier", "Suppliers"].includes(visitor.visitingPurpose)
+  ? "Supplier"
+  : "Visitor",
     issued: formatDateTime(visitor.passIssuedAt || visitor.inTime),
     expires: formatDateTime(visitor.passExpiresAt),
     name: upper(visitor.name),
@@ -140,6 +149,7 @@ const buildPassData = (visitor = {}) => {
     purpose: upper(visitor.visitingPurpose),
     inTime: formatTime(visitor.inTime),
     outTime: formatTime(visitor.outTime),
+    company: getCompanyDetails(visitor.visitingDivision),
   };
 };
 
@@ -375,8 +385,10 @@ const CardPass = ({ d }) => {
           <Text style={card.markText}>KH</Text>
         </View>
         <View style={card.headText}>
-          <Text style={card.company}>{COMPANY.name}</Text>
-          <Text style={card.unit}>{COMPANY.unit}</Text>
+        <Text style={card.company}>{d.company.name}</Text>
+<Text style={card.unit}>
+  {d.company.unit} · {d.company.location}
+</Text>
         </View>
       </View>
       <View style={card.accent} />
@@ -579,9 +591,18 @@ const RollPass = ({ d, m, s }) => (
       <Text style={s.markText}>KH</Text>
     </View>
     <Text style={s.company}>
-      {m.narrow ? COMPANY.name.replace(" PRIVATE", "\nPRIVATE") : COMPANY.name}
-    </Text>
-    <Text style={s.unit}>{COMPANY.unit}</Text>
+  {m.narrow
+    ? d.company.name.replace(" PRIVATE", "\nPRIVATE")
+    : d.company.name}
+</Text>
+
+<Text style={s.unit}>
+  {d.company.unit}
+</Text>
+
+<Text style={s.unit}>
+  {d.company.location}
+</Text>
     <View style={s.dashed} />
     <Text style={s.title}>{d.passTitle}</Text>
     <View style={s.dashed} />

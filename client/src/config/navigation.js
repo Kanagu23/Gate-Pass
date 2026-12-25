@@ -41,6 +41,14 @@ const overview = (base) => ({
 const frontDesk = (base) => ({
   label: "Front desk",
   items: [
+    ...(base === "/gate"
+  ? [{
+      label: "Approvals",
+      path: "/gate/approvals",
+      icon: ClipboardCheck,
+      hint: "Review pending visitor requests",
+    }]
+  : []),
     {
       label: "Visitors",
       path: `${base}/visitors`,
@@ -67,7 +75,7 @@ const frontDesk = (base) => ({
 const administration = {
   label: "Administration",
   items: [
-    { label: "Reports", path: "/admin/reports", icon: LayoutDashboard },
+    // { label: "Reports", path: "/admin/reports", icon: LayoutDashboard },
     {
       label: "Users",
       path: "/admin/users",
